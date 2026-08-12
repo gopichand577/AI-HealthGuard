@@ -1,0 +1,73 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Python & Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Node & Frontend builds
+node_modules/
+dist/
+build/
+.next/
+.out/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Datasets and Medical Data
+datasets/
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+ml/*/data/*
+!ml/*/data/.gitkeep
+ml/rag/documents/*
+!ml/rag/documents/.gitkeep
+ml/rag/vector_store/*
+!ml/rag/vector_store/.gitkeep
+uploads/*
+!uploads/.gitkeep
+*.pdf
+*.dcom
+*.png
+*.jpg
+*.jpeg
+
+# ML Models and Binaries
+models/*
+!models/.gitkeep
+!models/README.md
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.h5
+*.onnx
+*.safetensors
+*.bin
+
+# Logs
+logs/
+*.log
+
+# Keep explicitly tracked templates
+!.env.example
+!.gitkeep
