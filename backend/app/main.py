@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.core.database import engine, Base
+import app.models  # Register all SQLAlchemy models
 from app.routes import (
     auth_router,
     users_router,
@@ -13,6 +15,9 @@ from app.routes import (
     assistant_router,
     recommendations_router,
 )
+
+# Ensure database tables exist on startup
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.APP_NAME,

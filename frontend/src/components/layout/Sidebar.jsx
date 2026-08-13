@@ -1,5 +1,6 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import {
   ShieldAlert,
   Activity,
@@ -16,6 +17,14 @@ import {
 } from 'lucide-react';
 
 export const Sidebar = ({ role = 'patient' }) => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   const patientLinks = [
     { to: '/patient/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/patient/profile', label: 'Health Profile', icon: User },
@@ -79,13 +88,13 @@ export const Sidebar = ({ role = 'patient' }) => {
       {/* Footer Info & Sign out */}
       <div className="p-4 border-t border-slate-800">
         <div className="bg-slate-800/50 p-3 rounded-lg flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-200">Demo User</p>
-            <p className="text-xs text-slate-400 capitalize">{role} Role</p>
+          <div className="truncate">
+            <p className="text-xs font-medium text-slate-200 truncate">{user?.full_name || 'User Profile'}</p>
+            <p className="text-xs text-slate-400 capitalize">{user?.role || role} Role</p>
           </div>
-          <NavLink to="/login" className="text-slate-400 hover:text-rose-400 p-1">
+          <button onClick={handleLogout} title="Sign Out" className="text-slate-400 hover:text-rose-400 p-1 flex-shrink-0">
             <LogOut className="w-4 h-4" />
-          </NavLink>
+          </button>
         </div>
       </div>
     </aside>

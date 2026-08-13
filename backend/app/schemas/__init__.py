@@ -1,4 +1,4 @@
-from app.schemas.auth import Token, TokenData, LoginRequest, RegisterRequest
+from app.schemas.auth import Token, TokenResponse, UserLogin, UserRegister, CurrentUserResponse
 from app.schemas.user import UserResponse, UserUpdate
 from app.schemas.patient import PatientCreate, PatientResponse
 from app.schemas.doctor import DoctorCreate, DoctorResponse
@@ -11,9 +11,10 @@ from app.schemas.recommendation import RecommendationResponse
 
 __all__ = [
     "Token",
-    "TokenData",
-    "LoginRequest",
-    "RegisterRequest",
+    "TokenResponse",
+    "UserLogin",
+    "UserRegister",
+    "CurrentUserResponse",
     "UserResponse",
     "UserUpdate",
     "PatientCreate",

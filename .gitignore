@@ -16,6 +16,10 @@ __pycache__/
 .coverage
 htmlcov/
 .ipynb_checkpoints/
+*.db
+*.sqlite
+*.sqlite3
+
 
 # Node & Frontend builds
 node_modules/
@@ -48,8 +52,10 @@ uploads/*
 *.pdf
 *.dcom
 *.png
+!frontend/public/doctor_hero.png
 *.jpg
 *.jpeg
+
 
 # ML Models and Binaries
 models/*

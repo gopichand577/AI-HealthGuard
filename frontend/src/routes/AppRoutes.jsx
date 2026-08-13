@@ -1,16 +1,19 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 
-// Layouts
+// Layouts & Protection
 import DashboardLayout from '../layouts/DashboardLayout';
+import ProtectedRoute from './ProtectedRoute';
 
 // Common & Auth Pages
 import HomePage from '../pages/common/HomePage';
 import NotFoundPage from '../pages/common/NotFoundPage';
-import LoginPage from '../pages/auth/LoginPage';
-import RegisterPage from '../pages/auth/RegisterPage';
+import Login from '../pages/auth/Login';
+import Register from '../pages/auth/Register';
+import GoogleCallback from '../pages/auth/GoogleCallback';
 
 // Patient Pages
+
 import PatientDashboardPage from '../pages/patient/PatientDashboardPage';
 import PatientProfilePage from '../pages/patient/PatientProfilePage';
 import RiskPredictionPage from '../pages/patient/RiskPredictionPage';
@@ -31,11 +34,20 @@ export const AppRoutes = () => {
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
-      {/* Patient Routes */}
-      <Route path="/patient" element={<DashboardLayout role="patient" />}>
+
+      {/* Protected Patient Routes */}
+      <Route
+        path="/patient"
+        element={
+          <ProtectedRoute allowedRoles={['PATIENT', 'ADMIN']}>
+            <DashboardLayout role="patient" />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="/patient/dashboard" replace />} />
         <Route path="dashboard" element={<PatientDashboardPage />} />
         <Route path="profile" element={<PatientProfilePage />} />
@@ -48,8 +60,15 @@ export const AppRoutes = () => {
         <Route path="health-trends" element={<HealthTrendsPage />} />
       </Route>
 
-      {/* Doctor Routes */}
-      <Route path="/doctor" element={<DashboardLayout role="doctor" />}>
+      {/* Protected Doctor Routes */}
+      <Route
+        path="/doctor"
+        element={
+          <ProtectedRoute allowedRoles={['DOCTOR', 'ADMIN']}>
+            <DashboardLayout role="doctor" />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="/doctor/dashboard" replace />} />
         <Route path="dashboard" element={<DoctorDashboardPage />} />
         <Route path="patients" element={<DoctorPatientsPage />} />

@@ -1,8 +1,8 @@
 import api from './api';
 
 export const authService = {
-  login: async (credentials) => {
-    const response = await api.post('/auth/login', credentials);
+  login: async (email, password) => {
+    const response = await api.post('/auth/login', { email, password });
     if (response.data.access_token) {
       localStorage.setItem('token', response.data.access_token);
     }
@@ -14,11 +14,37 @@ export const authService = {
     return response.data;
   },
 
+  getCurrentUser: async () => {
+    const response = await api.get('/auth/me');
+    return response.data;
+  },
+
+  verifyToken: async () => {
+    const response = await api.get('/auth/verify');
+    return response.data;
+  },
+
   logout: () => {
     localStorage.removeItem('token');
   },
 
-  getCurrentUserToken: () => {
+  getToken: () => {
     return localStorage.getItem('token');
+  },
+
+  googleAuth: async (googleData) => {
+    const response = await api.post('/auth/google', googleData);
+    if (response.data.access_token) {
+      localStorage.setItem('token', response.data.access_token);
+    }
+    return response.data;
+  },
+
+  getGoogleAuthUrl: async () => {
+    const response = await api.get('/auth/google/url');
+    return response.data;
   }
 };
+
+export default authService;
+

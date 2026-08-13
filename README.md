@@ -8,12 +8,16 @@ A multimodal AI-assisted healthcare platform designed for disease risk predictio
 - [Project Overview](#project-overview)
 - [Problem Statement](#problem-statement)
 - [Objectives](#objectives)
+- [Authentication Architecture & Flow](#authentication-architecture--flow)
+- [API Endpoints](#api-endpoints)
 - [Features](#features)
 - [Team & Ownership](#team--ownership)
 - [Architecture](#architecture)
 - [Technology Stack](#technology-stack)
 - [Repository Structure](#repository-structure)
 - [Installation & Local Development](#installation--local-development)
+- [Database Migrations](#database-migrations)
+- [Running Tests](#running-tests)
 - [Environment Variables](#environment-variables)
 - [Git Workflow & PR Rules](#git-workflow--pr-rules)
 - [Medical Safety Notice](#medical-safety-notice)
@@ -36,19 +40,101 @@ Healthcare data is often fragmented across electronic health records, diagnostic
 
 ---
 
-## Features
+## Authentication Architecture & Flow
 
-### Planned Core Modules
-- **Disease Risk Prediction**: Machine Learning models for disease risk assessment with feature importance breakdown.
-- **Explainable AI**: Model interpretability visualizing key risk drivers.
-- **Medical Report Analysis**: PDF/Image OCR and NLP parsing to detect abnormal lab indicators.
-- **Medical Image Analysis**: Deep Learning vision models with attention maps for anomaly detection.
-- **RAG Healthcare Assistant**: Conversational agent retrieving evidence-backed health information.
-- **Symptom Triage**: Rule-based & ML classifier determining emergency vs. routine care priority.
-- **Personalized Recommendations**: Tailored health, lifestyle, and follow-up care guidance.
-- **Patient Dashboard**: Holistic view of health metrics, report uploads, AI insights, and triage history.
-- **Doctor Dashboard**: Patient overview, diagnostic summaries, risk flags, and detailed case reviews.
-- **Health Trends & Visualization**: Interactive charts tracking physiological metrics over time.
+### Architecture Overview
+The authentication foundation is developed on branch `feature/authentication` (Developer: **Gopi**). It provides secure user management, role-based access control (RBAC), bcrypt password hashing, and JWT token authentication across FastAPI and React.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant React as React Frontend (AuthContext)
+    participant FastAPI as FastAPI Backend (/api/auth)
+    participant DB as PostgreSQL Database
+
+    title Registration & Authentication Sequence Flow
+
+    Note over User, DB: User Registration Flow
+    User->>React: Fill Registration Form (Full Name, Email, Password, Role)
+    React->>FastAPI: POST /api/auth/register
+    FastAPI->>FastAPI: Validate Input & Check Duplicate Email
+    FastAPI->>FastAPI: Hash Password with bcrypt
+    FastAPI->>DB: Save User (role=PATIENT/DOCTOR, is_active=True)
+    DB-->>FastAPI: User Created Record
+    FastAPI-->>React: HTTP 201 Created (Safe CurrentUserResponse)
+
+    Note over User, DB: User Login Flow
+    User->>React: Enter Credentials (Email & Password)
+    React->>FastAPI: POST /api/auth/login
+    FastAPI->>DB: Fetch User by Email
+    FastAPI->>FastAPI: Verify Password Hash
+    FastAPI->>FastAPI: Generate JWT Access Token (claims: sub, user_id, role)
+    FastAPI-->>React: HTTP 200 OK (TokenResponse + Safe User)
+    React->>React: Store Token & Set AuthContext User State
+
+    Note over User, DB: Protected Route Request Flow
+    React->>FastAPI: GET /api/auth/me (Header: Authorization: Bearer <token>)
+    FastAPI->>FastAPI: Decode JWT & Validate Expiration
+    FastAPI->>DB: Fetch Current Active User
+    FastAPI-->>React: HTTP 200 OK (CurrentUserResponse)
+```
+
+### User Roles
+- **`PATIENT`**: Access to patient portal, health profiles, risk assessments, reports, assistant, triage, and recommendations.
+- **`DOCTOR`**: Access to clinical dashboard, patient roster, diagnostic summaries, and case reviews.
+- **`ADMIN`**: Platform administration and audit access (requires manual administrative provision; arbitrary public registration as ADMIN is prohibited).
+
+### Client Token Storage Strategy
+For client session handling, access tokens are managed centrally via `authService.js` and `AuthContext.jsx` using browser client storage (`localStorage`). This architecture decouples token handling from UI components, allowing seamless upgradeability to HTTP-only cookie authentication in future production deployments.
+
+---
+
+## API Endpoints
+
+### Authentication Endpoints
+
+| Method | Endpoint | Description | Auth Required | Expected Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Register a new user (`PATIENT` or `DOCTOR`). | No | `201 Created` / `409 Conflict` |
+| `POST` | `/api/auth/login` | Authenticate credentials & generate JWT token. | No | `200 OK` / `401 Unauthorized` |
+| `GET` | `/api/auth/me` | Fetch authenticated current user profile. | Yes (Bearer Token) | `200 OK` / `401 Unauthorized` |
+| `GET` | `/api/auth/verify` | Validate token validity & return active status. | Yes (Bearer Token) | `200 OK` / `401 Unauthorized` |
+| `GET` | `/api/auth/protected` | Test protected endpoint returning user role & ID. | Yes (Bearer Token) | `200 OK` / `401 Unauthorized` |
+
+#### Example Registration Request (`POST /api/auth/register`)
+```json
+{
+  "full_name": "Dr. Alice Smith",
+  "email": "alice.smith@healthguard.ai",
+  "password": "SecurePassword123!",
+  "role": "DOCTOR"
+}
+```
+
+#### Example Login Request (`POST /api/auth/login`)
+```json
+{
+  "email": "alice.smith@healthguard.ai",
+  "password": "SecurePassword123!"
+}
+```
+
+#### Example Successful Login Response
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "user": {
+    "id": 1,
+    "full_name": "Dr. Alice Smith",
+    "email": "alice.smith@healthguard.ai",
+    "role": "DOCTOR",
+    "is_active": true,
+    "created_at": "2026-08-12T12:00:00Z"
+  }
+}
+```
 
 ---
 
@@ -63,15 +149,13 @@ Healthcare data is often fragmented across electronic health records, diagnostic
 
 | Developer | Primary Modules / Folders | Key Responsibilities |
 | :--- | :--- | :--- |
-| **Gopi** | `ml/disease_prediction/`<br>`backend/app/routes/risk.py` | Disease Risk Prediction models, SHAP explainability, risk API endpoints. |
+| **Gopi** | `backend/app/models/user.py`<br>`backend/app/schemas/auth.py`<br>`backend/app/core/security.py`<br>`backend/app/services/auth_service.py`<br>`backend/app/routes/auth.py`<br>`frontend/src/context/AuthContext.jsx`<br>`frontend/src/services/authService.js`<br>`frontend/src/routes/ProtectedRoute.jsx`<br>`frontend/src/pages/auth/`<br>`ml/disease_prediction/`<br>`backend/app/routes/risk.py` | Complete Authentication Foundation (JWT, bcrypt, RBAC, AuthContext, ProtectedRoute) + Disease Risk Prediction models, SHAP explainability. |
 | **Sai** | `ml/medical_report/`<br>`ml/image_analysis/`<br>`backend/app/routes/reports.py`<br>`backend/app/routes/images.py` | PDF OCR, lab parsing, computer vision image classification, Grad-CAM visualization. |
 | **Meghana** | `ml/rag/`<br>`ml/triage/`<br>`ml/recommendation/`<br>`backend/app/routes/assistant.py`<br>`backend/app/routes/recommendations.py` | Vector store ingestion, RAG chatbot, symptom triage classification, recommendation engine. |
 
 ---
 
 ## Architecture
-
-### System Architecture Diagram
 
 ```mermaid
 flowchart TD
@@ -81,12 +165,13 @@ flowchart TD
     end
 
     subgraph Frontend Layer
-        ReactApp["React + Vite Frontend (Tailwind CSS, Recharts)"]
+        ReactApp["React + Vite Frontend\n(AuthContext, ProtectedRoute, Tailwind)"]
     end
 
     subgraph Backend Layer
-        FastAPI["FastAPI App Server (REST APIs)"]
-        Auth["JWT Authentication & RBAC"]
+        FastAPI["FastAPI App Server"]
+        Auth["JWT Authentication & get_current_user"]
+        RBAC["require_role Authorization"]
         ORM["SQLAlchemy ORM"]
     end
 
@@ -105,6 +190,7 @@ flowchart TD
     Doctor --> ReactApp
     ReactApp -->|HTTP / REST| FastAPI
     FastAPI --> Auth
+    Auth --> RBAC
     FastAPI --> ORM
     ORM --> DB
     FastAPI --> Uploads
@@ -113,107 +199,43 @@ flowchart TD
     FastAPI --> GenAI
 ```
 
-### Developer Module Mapping
+---
 
-```mermaid
-graph LR
-    subgraph Team
-        Gopi[Gopi]
-        Sai[Sai]
-        Meghana[Meghana]
-    end
+## Database Migrations
 
-    subgraph ML_Modules
-        RE["Risk Engine\n(disease_prediction)"]
-        MA["Medical AI\n(medical_report, image_analysis)"]
-        GA["GenAI & Triage\n(rag, triage, recommendation)"]
-    end
+Database schema migrations are managed via **Alembic**.
 
-    Gopi --> RE
-    Sai --> MA
-    Meghana --> GA
+### Migration Commands
+
+```bash
+# Navigate to backend directory
+cd backend
+
+# Run all pending database migrations
+alembic upgrade head
+
+# Rollback last migration step (if needed)
+alembic downgrade -1
+
+# Generate new migration revision
+alembic revision -m "create_users_table"
 ```
 
 ---
 
-## Technology Stack
+## Running Tests
 
-- **Backend**: Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, Pydantic, Python-jose (JWT), Passlib
-- **Frontend**: React, Vite, JavaScript, React Router v6, Axios, Tailwind CSS, Lucide React, Recharts
-- **Development & DevOps**: Git, GitHub, Docker, Docker Compose, GitHub Actions CI
-- **Testing**: Pytest, Pytest-asyncio
+The backend test suite is powered by **Pytest**, covering unit and integration test cases for authentication, password hashing, JWT expiration, and protected endpoints.
 
----
+```bash
+# Navigate to backend directory
+cd backend
 
-## Repository Structure
+# Run complete Pytest test suite
+pytest
 
-```
-AI-HealthGuard/
-│
-├── frontend/                  # React + Vite frontend application
-│   ├── public/                # Static public assets
-│   ├── src/
-│   │   ├── assets/            # Images, icons, static files
-│   │   ├── components/        # Reusable UI components
-│   │   │   ├── common/        # Card, Button, Loading, ErrorState
-│   │   │   ├── layout/        # Sidebar, Navbar, PageHeader
-│   │   │   ├── forms/         # Form inputs & controls
-│   │   │   ├── charts/        # Health metric charts
-│   │   │   └── ui/            # Basic primitives
-│   │   ├── pages/             # Page views
-│   │   │   ├── auth/          # Login, Register
-│   │   │   ├── patient/       # Patient views
-│   │   │   ├── doctor/        # Doctor views
-│   │   │   └── common/        # Home, NotFound
-│   │   ├── layouts/           # Dashboard shell layouts
-│   │   ├── services/          # API & authentication services
-│   │   ├── hooks/             # Custom React hooks
-│   │   ├── context/           # React state context
-│   │   ├── utils/             # Helper utilities
-│   │   ├── constants/         # App constants & config
-│   │   ├── routes/            # Route declarations
-│   │   ├── App.jsx            # App root
-│   │   ├── main.jsx           # Entry point
-│   │   └── index.css          # Tailwind CSS styles
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── index.html
-│   └── README.md
-│
-├── backend/                   # FastAPI backend application
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py            # API entry point
-│   │   ├── core/              # Config, DB, Security, Logging
-│   │   ├── models/            # SQLAlchemy database models
-│   │   ├── schemas/           # Pydantic request/response schemas
-│   │   ├── routes/            # API endpoints
-│   │   ├── services/          # Business logic services
-│   │   └── utils/             # Validators & helper functions
-│   ├── migrations/            # Alembic DB migration scripts
-│   ├── tests/                 # Unit & integration tests
-│   ├── requirements.txt
-│   └── README.md
-│
-├── ml/                        # AI/ML feature modules
-│   ├── disease_prediction/    # Disease risk models & SHAP (Gopi)
-│   ├── medical_report/        # OCR & lab report parser (Sai)
-│   ├── image_analysis/        # Medical vision & Grad-CAM (Sai)
-│   ├── rag/                   # Document RAG chatbot (Meghana)
-│   ├── triage/                # Symptom triage classifier (Meghana)
-│   └── recommendation/        # Recommendation engine (Meghana)
-│
-├── models/                    # Binary model storage (.gitignore tracked)
-├── data/                      # Raw and processed datasets (.gitignore tracked)
-├── uploads/                   # User report/image uploads (.gitignore tracked)
-├── docs/                      # Architecture, API & database docs
-├── tests/                     # General integration tests
-├── .github/workflows/ci.yml   # CI pipeline configuration
-├── .env.example               # Environment variables template
-├── .gitignore                 # Git ignore configuration
-├── docker-compose.yml         # Container configuration
-├── README.md                  # Main repository README
-└── LICENSE                    # Project license
+# Run tests with verbose output
+pytest -v
 ```
 
 ---
@@ -227,41 +249,24 @@ AI-HealthGuard/
 
 ### 1. Backend Setup
 ```bash
-# Navigate to backend directory
 cd backend
-
-# Create virtual environment
 python -m venv venv
-
-# Activate virtual environment
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
+venv\Scripts\activate      # On Windows
+source venv/bin/activate   # On Linux/macOS
 pip install -r requirements.txt
-
-# Run backend development server
 uvicorn app.main:app --reload
 ```
-The API server will be running at `http://localhost:8000`. Interactive API docs (Swagger UI) are available at `http://localhost:8000/docs`.
+API runs at `http://localhost:8000`. OpenAPI docs at `http://localhost:8000/docs`.
 
 ### 2. Frontend Setup
 ```bash
-# Navigate to frontend directory
 cd frontend
-
-# Install dependencies
 npm install
-
-# Run frontend development server
 npm run dev
 ```
-The application will be accessible at `http://localhost:5173`.
+Frontend runs at `http://localhost:5173`.
 
 ### 3. Docker Compose Setup
-To run PostgreSQL, backend, and frontend together in Docker:
 ```bash
 docker-compose up --build
 ```
@@ -270,17 +275,17 @@ docker-compose up --build
 
 ## Environment Variables
 
-Copy `.env.example` to create `.env` locally (do **not** commit `.env` to Git):
+Copy `.env.example` to create `.env` locally (never commit `.env` to Git):
 ```bash
 cp .env.example .env
 ```
 
-Default variables:
+Key environment variables:
 - `APP_NAME`: AI HealthGuard
 - `ENVIRONMENT`: development
-- `DEBUG`: true
+- `SECRET_KEY`: change-this-secret-in-production
+- `ACCESS_TOKEN_EXPIRE_MINUTES`: 60
 - `DATABASE_URL`: postgresql://postgres:postgres@localhost:5432/ai_healthguard
-- `SECRET_KEY`: change-this-secret
 - `VITE_API_BASE_URL`: http://localhost:8000
 
 ---
@@ -288,34 +293,18 @@ Default variables:
 ## Git Workflow & PR Rules
 
 ### Branch Strategy
-We enforce a strict multi-branch Git workflow:
-
 ```
 main (Production)
   ↑
 develop (Integration)
   ↑
-feature/* (Developer branches)
+feature/authentication (Gopi)
+feature/sai-report-analysis (Sai)
+feature/meghana-rag (Meghana)
 ```
 
-#### Example Feature Branches:
-- `feature/gopi-risk-engine`
-- `feature/sai-report-analysis`
-- `feature/meghana-rag`
-
 > [!IMPORTANT]
-> Nobody pushes directly to `main` or `develop`. All work must be conducted in dedicated feature branches and merged via Pull Requests.
-
-### Pull Request Rules
-Every contribution must strictly adhere to the following rules before merging into `develop`:
-
-1. **Develop in Feature Branch**: Create a descriptive branch (e.g., `feature/gopi-risk-engine`).
-2. **Local Testing**: Run unit tests (`pytest`) and frontend builds (`npm run build`) locally.
-3. **Meaningful Commits**: Write clear, descriptive commit messages.
-4. **Push to GitHub**: Push your feature branch to the remote repository.
-5. **Create a Pull Request**: Open a PR targeting `develop`.
-6. **Code Review**: At least one team member must review and approve the PR.
-7. **Merge to Develop**: Merge only after CI checks pass. Stable releases will be promoted from `develop` to `main`.
+> All work must be merged into `develop` via Pull Requests with passing test suites. Direct pushes to `main` are prohibited.
 
 ---
 

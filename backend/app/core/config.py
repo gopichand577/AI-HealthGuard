@@ -22,9 +22,14 @@ class Settings(BaseSettings):
     LLM_API_KEY: Optional[str] = None
     MAX_UPLOAD_SIZE_MB: int = 10
 
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_REDIRECT_URI: str = "http://localhost:5173/auth/google/callback"
+
     class Config:
         env_file = ".env"
         extra = "ignore"
+
 
 
 settings = Settings()
